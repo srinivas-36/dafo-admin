@@ -1,37 +1,25 @@
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import type { Metadata } from "next";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import { Providers } from "@/components/providers";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  variable: "--font-sans-family",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-mono-family",
-  subsets: ["latin"],
-  weight: ["400", "500"],
-});
+const body = Plus_Jakarta_Sans({ variable: "--font-body", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: {
-    default: "DafoTalk Admin",
-    template: "%s · DafoTalk Admin",
-  },
-  description: "DafoTalk administration console",
+  title: { default: "DafoTalk Admin", template: "%s | DafoTalk Admin" },
+  robots: { index: false, follow: false },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+const theme = `try{var t=localStorage.getItem("panel-theme");document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full`}>
-      <body className="min-h-full font-sans text-[var(--ink)] antialiased">
-        <AuthProvider>{children}</AuthProvider>
+    <html lang="en" className={body.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: theme }} />
+      </head>
+      <body className="font-sans antialiased">
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

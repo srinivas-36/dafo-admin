@@ -1,157 +1,118 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --ink: #0b1220;
-  --ink-muted: #5b6b7c;
-  --ink-subtle: #8b9aab;
-  --surface: #f3f5f8;
-  --surface-raised: #ffffff;
-  --surface-sunken: #e8edf3;
-  --border: #e3e8ef;
-  --border-strong: #c9d2de;
-  --brand: #0d4f5c;
-  --brand-hover: #0a3d47;
-  --brand-muted: #1a6b7a;
-  --brand-soft: #e4f1f4;
-  --brand-glow: rgb(13 79 92 / 0.18);
-  --accent: #d97706;
-  --success: #047857;
-  --success-soft: #ecfdf5;
-  --danger: #be123c;
-  --danger-soft: #fff1f2;
-  --warning: #b45309;
-  --warning-soft: #fffbeb;
-  --sidebar: #07141a;
-  --sidebar-elevated: #0c1f28;
-  --sidebar-hover: #122a34;
-  --sidebar-active: #163743;
-  --sidebar-text: #8fa3b0;
-  --sidebar-text-active: #f4fafb;
-  --ring: #0d4f5c;
-  --shadow-sm: 0 1px 2px rgb(11 18 32 / 0.04), 0 1px 1px rgb(11 18 32 / 0.03);
-  --shadow-md: 0 8px 24px rgb(11 18 32 / 0.08), 0 2px 6px rgb(11 18 32 / 0.04);
-  --shadow-lg: 0 20px 48px rgb(11 18 32 / 0.12), 0 4px 12px rgb(11 18 32 / 0.06);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --bg: #f7f6fb;
+  --card: #ffffff;
+  --sunken: #efedf6;
+  --line: #e6e3ef;
+  --ink: #1a1626;
+  --soft: #5e586f;
+  --faint: #716b82;
+  --brand: #6a2be0;
+  --brand-hover: #5a20c9;
+  --brand-ink: #5a20c9;
+  --brand-soft: #f0e9fe;
+  --good: #0f7048;
+  --good-soft: #e2f5eb;
+  --warn: #8a5200;
+  --warn-soft: #fdf0d9;
+  --bad: #b3261e;
+  --bad-soft: #fdeae8;
+  --rail: #181128;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #100e17;
+  --card: #1a1724;
+  --sunken: #262233;
+  --line: #302b40;
+  --ink: #f4f2f9;
+  --soft: #b9b3c9;
+  --faint: #9a94ab;
+  --brand: #7c4cec;
+  --brand-hover: #8d62f1;
+  --brand-ink: #c6adff;
+  --brand-soft: #2d2149;
+  --good: #74d9a8;
+  --good-soft: #16332a;
+  --warn: #f2c175;
+  --warn-soft: #392b10;
+  --bad: #ff9f97;
+  --bad-soft: #401d1d;
+  --rail: #0b0911;
 }
 
 @theme inline {
-  --color-background: var(--surface);
-  --color-foreground: var(--ink);
-  --font-sans: var(--font-sans-family);
-  --font-mono: var(--font-mono-family);
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html {
-  scroll-behavior: smooth;
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-faint: var(--faint);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-rail: var(--rail);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --font-sans: var(--font-body), system-ui, sans-serif;
 }
 
 body {
-  margin: 0;
-  min-height: 100%;
-  background:
-    radial-gradient(ellipse 90% 50% at 100% -10%, rgb(13 79 92 / 0.06), transparent 50%),
-    radial-gradient(ellipse 70% 40% at -10% 100%, rgb(217 119 6 / 0.04), transparent 45%),
-    var(--surface);
+  background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-sans-family), system-ui, sans-serif;
-  letter-spacing: -0.011em;
+  font-size: 14px;
+  line-height: 1.5;
 }
+h1 { letter-spacing: -0.03em; }
+h2 { letter-spacing: -0.015em; }
+button:not(:disabled), [role="button"], select, summary { cursor: pointer; }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes slide { from { transform: translateX(24px); opacity: 0; } }
+.rise { animation: rise 0.18s ease-out; }
+.slide { animation: slide 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 
-::selection {
-  background: var(--brand-soft);
-  color: var(--brand);
-}
+/* What an admin writes, in the editor. The website has its own styles. */
+.prose { font-size: 16px; line-height: 1.7; }
+.prose:focus { outline: none; }
+.prose > * + * { margin-top: 1em; }
+.prose h2 { font-size: 26px; font-weight: 700; line-height: 1.25; margin-top: 1.4em; }
+.prose h3 { font-size: 20px; font-weight: 700; margin-top: 1.2em; }
+.prose h4 { font-weight: 700; }
+.prose ul { list-style: disc; padding-left: 1.5em; }
+.prose ol { list-style: decimal; padding-left: 1.5em; }
+.prose a:not(.button) { color: var(--brand-ink); text-decoration: underline; }
+.prose a.button { display: inline-block; background: var(--brand); color: #fff; font-weight: 700; padding: 0.6em 1.3em; border-radius: 10px; }
+.prose blockquote { border-left: 3px solid var(--line); padding-left: 1em; color: var(--soft); }
+.prose img { max-width: 100%; height: auto; border-radius: 12px; }
+.prose img:hover { outline: 2px solid var(--brand); }
+.prose figcaption { font-size: 14px; color: var(--soft); margin-top: 0.4em; }
+.prose table { width: 100%; border-collapse: collapse; }
+.prose td, .prose th { border: 1px solid var(--line); padding: 0.5em 0.75em; text-align: left; min-width: 3em; }
+.prose th { background: var(--sunken); font-weight: 700; }
+.prose hr { border: 0; border-top: 1px solid var(--line); }
+.prose details { border: 1px solid var(--line); border-radius: 12px; padding: 0.8em 1em; }
+.prose summary { font-weight: 700; }
+.prose iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; pointer-events: none; }
+.prose pre { background: var(--sunken); border-radius: 10px; padding: 1em; overflow-x: auto; font-size: 14px; }
+.prose .note { background: var(--sunken); border-radius: 12px; padding: 1em 1.2em; }
+.prose .lead { font-size: 19px; color: var(--soft); }
+.prose .center { text-align: center; }
+.prose.empty::before { content: attr(data-placeholder); color: var(--faint); float: left; height: 0; pointer-events: none; }
+@media print { aside, header, .no-print { display: none !important; } .print-full { padding: 0 !important; } }
 
-input,
-select,
-textarea,
-button {
-  font: inherit;
-}
-
-:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-.animate-fade-in {
-  animation: fade-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-slide-in {
-  animation: slide-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-scale-in {
-  animation: scale-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.surface-panel {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
-}
-
-.surface-panel-elevated {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-md);
-}
-
-.page-grid {
-  background-image:
-    linear-gradient(rgb(11 18 32 / 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(11 18 32 / 0.03) 1px, transparent 1px);
-  background-size: 24px 24px;
-  background-position: -1px -1px;
-}
+/* Browsers draw a white slider track in dark mode, so it is drawn here. */
+.slider { appearance: none; height: 20px; background: linear-gradient(var(--brand) 0 0) left / var(--at) 6px no-repeat, linear-gradient(var(--line) 0 0) center / 100% 6px no-repeat; cursor: pointer; }
+.slider:disabled { cursor: not-allowed; opacity: 0.6; }
+.slider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border: 3px solid var(--card); border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.slider::-moz-range-thumb { width: 13px; height: 13px; border: 3px solid var(--card); border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 1px var(--brand); }

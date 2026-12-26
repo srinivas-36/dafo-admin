@@ -1,182 +1,109 @@
-import type { Paginated, User } from "@/lib/types";
-import { getCsrfToken } from "@/lib/cookies";
-
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(
-  /\/$/,
-  "",
-);
-const USER_KEY = "dafotalk_admin_user";
+/** Talks to the admin API on this same address. The session cookie is not readable here. */
 
 export class ApiError extends Error {
-  status: number;
-  body: unknown;
-
-  constructor(message: string, status: number, body: unknown) {
+  constructor(message: string, public status: number, public fields: Record<string, string> = {}) {
     super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.body = body;
   }
 }
 
-export function getStoredUser(): User | null {
-  if (typeof window === "undefined") return null;
-  const raw = localStorage.getItem(USER_KEY);
-  if (!raw) return null;
+let csrf = "";
+let askPassword: (() => Promise<boolean>) | null = null;
+let signedOut: (() => void) | null = null;
+
+export function connectApi(handlers: { askPassword: () => Promise<boolean>; signedOut: () => void }) {
+  askPassword = handlers.askPassword;
+  signedOut = handlers.signedOut;
+}
+
+export function setCsrf(token?: string) {
+  if (token) csrf = token;
+}
+
+function words(value: unknown): string {
+  if (Array.isArray(value)) return value.map(words).join(" ");
+  if (value && typeof value === "object") return Object.values(value).map(words).join(" ");
+  return String(value ?? "");
+}
+
+async function toError(response: Response) {
+  const data = await response.json().catch(() => null);
+  if (!data || typeof data !== "object") {
+    return new ApiError(response.status >= 500 ? "The admin server had a problem. Try again in a moment." : "That did not work.", response.status);
+  }
+  const fields: Record<string, string> = {};
+  for (const [key, value] of Object.entries(data)) if (key !== "code" || Array.isArray(value)) fields[key] = words(value);
+  const message = fields.detail || Object.values(fields)[0] || "That did not work.";
+  return new ApiError(message, response.status, fields);
+}
+
+type Options = { method?: string; body?: unknown; background?: boolean; form?: FormData; raw?: boolean };
+
+async function send(path: string, options: Options): Promise<Response> {
+  const method = options.method ?? "GET";
+  if (method !== "GET" && !csrf) {
+    const first = await fetch("/api/panel/csrf", { cache: "no-store" });
+    if (first.ok) csrf = (await first.json()).csrf_token;
+  }
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (method !== "GET") headers["X-CSRFToken"] = csrf;
+  if (options.background) headers["X-Panel-Background"] = "1";
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
   try {
-    return JSON.parse(raw) as User;
+    return await fetch(`/api/panel/${path}`, {
+      method,
+      headers,
+      cache: "no-store",
+      body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
+    });
   } catch {
-    return null;
+    throw new ApiError("Cannot reach the admin server. Check your connection.", 0);
   }
 }
 
-export function persistUser(user: User) {
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
-}
-
-export function clearAuth() {
-  localStorage.removeItem(USER_KEY);
-}
-
-async function ensureCsrfCookie(): Promise<string | null> {
-  const existing = getCsrfToken();
-  if (existing) return existing;
-  await fetch(`${API_BASE}/api/csrf/`, {
-    method: "GET",
-    credentials: "include",
-    headers: { Accept: "application/json" },
-  });
-  return getCsrfToken();
-}
-
-function resolveRequestUrl(path: string): URL {
-  if (path.startsWith("http")) return new URL(path);
-  return new URL(`${API_BASE}${path}`);
-}
-
-function formatErrorMessage(body: unknown, fallback: string): string {
-  if (!body || typeof body !== "object") return fallback;
-  const data = body as Record<string, unknown>;
-
-  if (typeof data.detail === "string") return data.detail;
-  if (Array.isArray(data.detail)) return data.detail.map(String).join(" ");
-  const parts: string[] = [];
-  for (const [key, value] of Object.entries(data)) {
-    if (Array.isArray(value)) parts.push(`${key}: ${value.map(String).join(", ")}`);
-    else if (typeof value === "string") parts.push(`${key}: ${value}`);
+export async function api<T = unknown>(path: string, options: Options = {}): Promise<T> {
+  let response = await send(path, options);
+  if (response.status === 403) {
+    const copy = await response.clone().json().catch(() => null);
+    if (words(copy?.code) === "confirm_required" && askPassword) {
+      if (!(await askPassword())) throw new ApiError("Cancelled.", 0);
+      response = await send(path, options);
+    }
   }
-  return parts.length ? parts.join(" · ") : fallback;
+  if (response.status === 401 && !path.startsWith("auth/")) signedOut?.();
+  if (!response.ok) throw await toError(response);
+  if (response.status === 204) return undefined as T;
+  if (options.raw) return response as T;
+  return response.json();
 }
 
-type RequestOptions = {
-  method?: string;
-  body?: unknown;
-  params?: Record<string, string | number | boolean | null | undefined>;
+export const post = <T = unknown>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body });
+export const patch = <T = unknown>(path: string, body: unknown) => api<T>(path, { method: "PATCH", body });
+export const remove = (path: string) => api<void>(path, { method: "DELETE" });
+
+/** Saves a file the server sends. */
+export async function download(path: string, name: string, options: Options = {}) {
+  const response = await api<Response>(path, { ...options, raw: true });
+  saveFile(await response.blob(), name);
+}
+
+export function saveFile(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function query(params: Record<string, string | number | undefined>) {
+  const out = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== "") out.set(key, String(value));
+  const text = out.toString();
+  return text ? `?${text}` : "";
+}
+
+export type Page<T> = { count: number; page: number; per_page: number; has_next: boolean; results: T[] };
+export type Person = { id: number; username: string; photo?: string | null } | null;
+export type Member = {
+  id: number; name: string; email: string; role: string; is_owner: boolean; permissions: string[]; recovery_codes_left: number;
 };
-
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, params } = options;
-
-  const url = resolveRequestUrl(path);
-  if (params) {
-    for (const [key, value] of Object.entries(params)) {
-      if (value === null || value === undefined || value === "") continue;
-      const queryKey = key === "per_page" ? "page_size" : key;
-      url.searchParams.set(queryKey, String(value));
-    }
-  }
-
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-  };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-
-  const unsafe = !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
-  if (unsafe) {
-    const csrf = await ensureCsrfCookie();
-    if (csrf) headers["X-CSRFToken"] = csrf;
-  }
-
-  const res = await fetch(url.toString(), {
-    method,
-    headers,
-    credentials: "include",
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-
-  if (res.status === 204) return undefined as T;
-
-  const text = await res.text();
-  let parsed: unknown = null;
-  if (text) {
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      parsed = text;
-    }
-  }
-
-  if (!res.ok) {
-    throw new ApiError(
-      formatErrorMessage(parsed, `Request failed (${res.status})`),
-      res.status,
-      parsed,
-    );
-  }
-
-  return parsed as T;
-}
-
-export async function sessionSignIn(email: string, password: string): Promise<User> {
-  await ensureCsrfCookie();
-  const data = await apiRequest<{ user: User }>("/api/v1/master-data/session/login/", {
-    method: "POST",
-    body: { email, password },
-  });
-  return data.user;
-}
-
-export async function sessionMe(): Promise<User> {
-  return apiRequest<User>("/api/v1/master-data/session/me/");
-}
-
-export async function sessionLogout(): Promise<void> {
-  try {
-    await apiRequest<void>("/api/v1/master-data/session/logout/", { method: "POST" });
-  } catch {
-    // Session may already be gone; local logout still proceeds.
-  }
-}
-
-export async function listResource<T>(
-  endpoint: string,
-  params?: Record<string, string | number | boolean | null | undefined>,
-): Promise<Paginated<T>> {
-  return apiRequest<Paginated<T>>(endpoint, { params });
-}
-
-export async function createResource<T>(endpoint: string, body: unknown): Promise<T> {
-  return apiRequest<T>(endpoint, { method: "POST", body });
-}
-
-export async function updateResource<T>(
-  endpoint: string,
-  id: string | number,
-  body: unknown,
-): Promise<T> {
-  return apiRequest<T>(`${endpoint}${id}/`, { method: "PATCH", body });
-}
-
-export async function softDeleteResource<T>(endpoint: string, id: string | number): Promise<T> {
-  return apiRequest<T>(`${endpoint}${id}/`, { method: "DELETE" });
-}
-
-export async function restoreResource<T>(endpoint: string, id: string | number): Promise<T> {
-  return apiRequest<T>(`${endpoint}${id}/restore/`, { method: "POST" });
-}
-
-export async function hardDeleteResource(endpoint: string, id: string | number): Promise<void> {
-  return apiRequest<void>(`${endpoint}${id}/hard-delete/`, { method: "DELETE" });
-}
-
-export { API_BASE };
