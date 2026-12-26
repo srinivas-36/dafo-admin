@@ -103,6 +103,10 @@ function formToPayload(
       payload[field.key] = raw.trim() ? JSON.parse(raw) : {};
       continue;
     }
+    if (field.type === "boolean") {
+      payload[field.key] = raw === "true";
+      continue;
+    }
     payload[field.key] = raw;
   }
   return payload;
@@ -115,11 +119,15 @@ function cellValue(
   if (field.key === "is_active") {
     return <StatusBadge active={Boolean(record.is_active)} />;
   }
+  if (field.type === "boolean") {
+    return <span>{record[field.key] ? "Yes" : "No"}</span>;
+  }
   const value = record[field.key];
   if (value === null || value === undefined || value === "") {
     return <span className="text-[var(--ink-subtle)]">—</span>;
   }
-  let display = String(value);
+  const optionLabel = field.options?.find((option) => option.value === String(value))?.label;
+  let display = optionLabel ?? String(value);
   if (typeof value === "object") {
     const related = value as { name?: unknown; code?: unknown; id?: unknown };
     display = String(related.name ?? related.code ?? related.id ?? "—");
@@ -218,7 +226,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
 
   useEffect(() => {
     const selectFields = formFields.filter(
-      (f) => f.type === "select" && f.optionsEndpoint,
+      (f) => f.type === "select" && (f.optionsEndpoint || f.options),
     );
     if (!selectFields.length) return;
 
@@ -227,6 +235,10 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       const next: Record<string, Option[]> = {};
       await Promise.all(
         selectFields.map(async (field) => {
+          if (field.options) {
+            next[field.key] = field.options;
+            return;
+          }
           try {
             const data = await listResource<Record<string, unknown>>(
               field.optionsEndpoint!,
@@ -237,7 +249,12 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
             );
             next[field.key] = data.results.map((item) => ({
               value: String(item[field.optionValueKey ?? "id"]),
-              label: String(item[field.optionLabelKey ?? "name"]),
+              label: field.optionLabelKeys?.length
+                ? field.optionLabelKeys
+                    .map((key) => item[key])
+                    .filter((part) => part != null && part !== "")
+                    .join(" · ")
+                : String(item[field.optionLabelKey ?? "name"]),
             }));
           } catch {
             next[field.key] = [];
@@ -639,7 +656,21 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
               <Label htmlFor={field.key} required={field.required}>
                 {field.label}
               </Label>
-              {field.type === "select" ? (
+              {field.type === "boolean" ? (
+                <Select
+                  id={field.key}
+                  value={form[field.key] === "true" ? "true" : "false"}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      [field.key]: e.target.value,
+                    }))
+                  }
+                >
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </Select>
+              ) : field.type === "select" ? (
                 <Select
                   id={field.key}
                   required={field.required && !field.allowEmpty}
